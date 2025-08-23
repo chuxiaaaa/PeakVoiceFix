@@ -1,6 +1,7 @@
 ﻿using HarmonyLib;
 
 using Photon.Pun;
+using Photon.Voice.PUN;
 
 using Steamworks;
 
@@ -32,6 +33,38 @@ namespace PeakVoiceFix
             if (Time.time - lastAttemptTime < RETRY_INTERVAL)
                 return;
             lastAttemptTime = Time.time;
+            if (log == null)
+            {
+                log = UnityEngine.Object.FindFirstObjectByType<PlayerConnectionLog>();
+            }
+            if (punVoice == null)
+            {
+                var voiceObj = GameObject.Find("VoiceClient");
+                if (voiceObj == null)
+                {
+                    return;
+                }
+                punVoice = voiceObj.GetComponent<Photon.Voice.PUN.PunVoiceClient>();
+                if (punVoice == null || punVoice.Client == null)
+                {
+                    return;
+                }
+            }
+            if (log != null && punVoice != null)
+            {
+                if (log.currentLog.Count < 2)
+                {
+                    log.currentLog.Add($"{log.GetColorTag(log.joinedColor)}Voice State：{punVoice.Client.State}</color>");
+                    log.currentLog.Add($"{log.GetColorTag(log.joinedColor)}People In Voice：{(punVoice.linkedSpeakers.Count + 1)}</color>");
+                    log.RebuildString();
+                    log.currentLog.Clear();
+                }
+                if (log.currentLog.Count > 2)
+                {
+                    return;
+                }
+                log.currentLog.Clear();
+            }
             if (PhotonNetwork.IsMasterClient)
             {
                 HandleHostRegistration();
@@ -44,7 +77,7 @@ namespace PeakVoiceFix
 
         private static void HandleHostRegistration()
         {
-            bool doFix = FixCheck(hasHostRegistered, out var lobbyId, out var punVoice);
+            bool doFix = FixCheck(hasHostRegistered, out var lobbyId);
             if (!doFix)
             {
                 return;
@@ -56,7 +89,10 @@ namespace PeakVoiceFix
             hasHostRegistered = lobbyId.m_SteamID;
         }
 
-        private static bool FixCheck(ulong checkValue, out CSteamID lobbyId, out Photon.Voice.PUN.PunVoiceClient? punVoice)
+        private static PlayerConnectionLog log = null;
+        private static PunVoiceClient punVoice = null;
+
+        public static bool FixCheck(ulong checkValue, out CSteamID lobbyId)
         {
             lobbyId = CSteamID.Nil;
             punVoice = null;
@@ -81,7 +117,7 @@ namespace PeakVoiceFix
 
         private static void HandleClientConnection()
         {
-            bool doFix = FixCheck(hasClientAttempted, out var lobbyId, out var punVoice);
+            bool doFix = FixCheck(hasClientAttempted, out var lobbyId);
             if (!doFix)
             {
                 return;

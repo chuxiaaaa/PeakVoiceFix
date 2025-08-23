@@ -9,7 +9,7 @@ using static System.Net.Mime.MediaTypeNames;
 
 namespace PeakVoiceFix
 {
-    [BepInPlugin("chuxiaaaa.PeakVoiceFix", "PeakVoiceFix", "1.0.0")]
+    [BepInPlugin("chuxiaaaa.PeakVoiceFix", "PeakVoiceFix", "1.0.1")]
     public class VoiceFix : BaseUnityPlugin
     {
         public static ManualLogSource logger = null;
