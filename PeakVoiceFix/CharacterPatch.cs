@@ -7,9 +7,11 @@ using Steamworks;
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace PeakVoiceFix
 {
@@ -25,6 +27,9 @@ namespace PeakVoiceFix
         public static string? MasterServerAddress { get; set; }
 
         public static string? AppId { get; set; }
+
+        private static float lastRetryTime;
+
 
         [HarmonyPatch("Update")]
         [HarmonyPostfix]
@@ -52,18 +57,40 @@ namespace PeakVoiceFix
             }
             if (log != null && punVoice != null)
             {
+                if (punVoice.Client.State == Photon.Realtime.ClientState.Disconnected && Time.time - lastRetryTime > 10f)
+                {
+                    lastRetryTime = Time.time;
+                    var ret = punVoice.ConnectVoice();
+                    VoiceFix.logger.LogInfo($"try to ConnectVoice:{ret}");
+                }
                 if (log.currentLog.Count < 2)
                 {
-                    log.currentLog.Add($"{log.GetColorTag(log.joinedColor)}Voice State：{punVoice.Client.State}</color>");
-                    log.currentLog.Add($"{log.GetColorTag(log.joinedColor)}People In Voice：{(punVoice.linkedSpeakers.Count + 1)}</color>");
-                    log.RebuildString();
-                    log.currentLog.Clear();
+                    if (SceneManager.GetActiveScene().name == "Airport" || punVoice.Client.State != Photon.Realtime.ClientState.Joined || (punVoice.Client.State == Photon.Realtime.ClientState.Joined && punVoice.linkedSpeakers.Count == 0 && Character.AllCharacters.Count != 1))
+                    {
+                        lock (log.currentLog)
+                        {
+                            if (punVoice.Client.State == Photon.Realtime.ClientState.Disconnected)
+                            {
+                                log.currentLog.Add($"<color=red>Voice State：{punVoice.Client.State}</color>");
+                            }
+                            else
+                            {
+                                log.currentLog.Add($"{log.GetColorTag(log.joinedColor)}Voice State：{punVoice.Client.State}</color>");
+                                log.currentLog.Add($"{log.GetColorTag(log.joinedColor)}People In Voice：{(punVoice.linkedSpeakers.Count + 1)}</color>");
+                            }
+                            log.RebuildString();
+                            log.currentLog.Clear();
+                        }
+                    }
+                    else if (!log.currentLog.Any() && !string.IsNullOrWhiteSpace(log.text.text))
+                    {
+                        log.RebuildString();
+                    }
                 }
-                if (log.currentLog.Count > 2)
+                else if (log.currentLog.Count > 2)
                 {
                     return;
                 }
-                log.currentLog.Clear();
             }
             if (PhotonNetwork.IsMasterClient)
             {
